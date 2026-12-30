@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en" class="notranslate" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A simple, free Pokémon TCG wishlist.">
+  <meta name="author" content="Bifflo">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="google" content="notranslate">
+  <title>Chase by Bifflo</title>
+  <link rel="canonical" href="https://chase.bifflo.com/">
+
+  <meta property="og:locale" content="en_US">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Chase by Bifflo">
+  <meta property="og:title" content="Chase by Bifflo">
+  <meta property="og:description" content="A simple, free Pokémon TCG wishlist.">
+  <meta property="og:url" content="https://chase.bifflo.com/">
+  <meta property="og:image" content="https://chase.bifflo.com/assets/preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Chase by Bifflo preview">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Chase by Bifflo">
+  <meta name="twitter:description" content="A simple, free Pokémon TCG wishlist.">
+  <meta name="twitter:image" content="https://chase.bifflo.com/assets/preview.png">
+  <meta name="twitter:image:alt" content="Chase by Bifflo preview">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preload" href="./assets/onest-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+
+  <link rel="modulepreload" href="./js/app.js">
+  <link rel="modulepreload" href="./js/analytics.js">
+  <link rel="modulepreload" href="./js/backup.js">
+  <link rel="modulepreload" href="./js/cards.js">
+  <link rel="modulepreload" href="./js/collection.js">
+  <link rel="modulepreload" href="./js/db.js">
+  <link rel="modulepreload" href="./js/explorer.js">
+  <link rel="modulepreload" href="./js/idb.js">
+  <link rel="modulepreload" href="./js/navigation.js">
+  <link rel="modulepreload" href="./js/note-editor.js">
+  <link rel="modulepreload" href="./js/pokemon.js">
+  <link rel="modulepreload" href="./js/reorder.js">
+  <link rel="modulepreload" href="./js/share.js">
+  <link rel="modulepreload" href="./js/suggestions.js">
+  <link rel="modulepreload" href="./js/tags.js">
+  <link rel="modulepreload" href="./js/thumbnails.js">
+  <link rel="modulepreload" href="./js/transfers.js">
+  <link rel="modulepreload" href="./js/viewer.js">
+
+  <script src="./js/version.js"></script>
+  <script src="./js/startup.js"></script>
+  <script id="app-module" src="./js/app.js" type="module"></script>
+</head>
+<body class="notranslate" translate="no">
+  <noscript><p class="startup-message">Enable JavaScript to use Chase.</p></noscript>
+  <section id="startup-error" class="startup-message" role="alert">
+    <p>Couldn't start Chase.</p>
+    <button id="startup-reload" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Try Again</span></button>
+  </section>
+
+  <main id="main">
+    <h1 class="sr-only">Chase</h1>
+    <header id="search-header">
+      <form id="search-form" role="search">
+        <input id="search" type="search" role="combobox" aria-label="Search cards" aria-keyshortcuts="F" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggestions-list" placeholder="Search cards to add…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <output id="search-count" for="search" hidden></output>
+        <button id="search-clear" type="button" aria-label="Clear search" hidden><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+        <button id="search-submit" type="submit" aria-label="Search" disabled><span class="icon notranslate" translate="no" aria-hidden="true">search</span></button>
+      </form>
+      <div id="search-suggestions" hidden>
+        <div id="search-suggestions-list" role="listbox" aria-label="Search suggestions"></div>
+      </div>
+    </header>
+    <div id="search-scrim" aria-hidden="true"></div>
+    <div id="collection-actions">
+      <div id="menu-controls">
+        <button id="menu-toggle" class="icon-button" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu-dialog" aria-expanded="false"><span class="icon notranslate" translate="no" aria-hidden="true">menu</span></button>
+        <input id="backup-file" type="file" accept=".txt,text/plain" hidden>
+      </div>
+      <div id="collection-switcher">
+        <button id="list-filter" class="is-active" type="button">
+          <span class="icon notranslate" translate="no" aria-hidden="true">collections_bookmark</span>
+          <span id="list-label">All</span>
+          <span class="icon list-chevron notranslate" translate="no" aria-hidden="true" hidden>expand_more</span>
+        </button>
+        <button id="starred-filter" type="button" aria-label="Starred" aria-pressed="false">
+          <span class="icon notranslate" translate="no" aria-hidden="true">star</span>
+          <span id="starred-label">Starred</span>
+        </button>
+      </div>
+    </div>
+    <div id="shared-actions" hidden>
+      <button id="shared-home" class="icon-button" type="button" aria-label="Go to my list"><span class="icon notranslate" translate="no" aria-hidden="true">home</span></button>
+      <a id="shared-about" href="https://bifflo.com/chase" target="_blank" rel="noopener">
+        <img id="shared-about-icon" src="./assets/icon-192.png" alt="" width="32" height="32" draggable="false">
+        <span id="shared-about-copy"><span id="shared-about-label">Made with</span> <span id="shared-about-title">Chase</span></span>
+      </a>
+    </div>
+    <div id="content">
+      <p id="search-status" class="sr-only" role="status"></p>
+      <div id="search-loading" class="card-grid" aria-hidden="true" hidden>
+        <div class="search-loading-card"></div>
+      </div>
+      <div id="grid" class="card-grid"></div>
+      <div id="empty" hidden><div id="empty-list-prompt">
+        <p><a id="empty-search" href="#search">Search</a> for a card or <a id="empty-explore-sets" href="#explore-dialog" aria-haspopup="dialog">explore sets</a><br>to build your Pokémon TCG wishlist.</p>
+        <p>Cards you add stay in this browser.<br>Clearing browser data erases them.<br>Save a backup regularly from the menu.</p>
+      </div></div>
+      <button id="storage-retry" class="sheet-option" type="button" hidden><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Try Again</span></button>
+      <button id="search-retry" class="sheet-option" type="button" hidden><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Try Again</span></button>
+    </div>
+  </main>
+
+  <dialog id="lists-dialog" class="bottom-sheet" aria-labelledby="lists-title">
+    <div class="sheet-heading">
+      <h2 id="lists-title">Lists</h2>
+      <button id="lists-close" class="sheet-close" type="button" aria-label="Close lists"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <div id="lists-options" class="sheet-options"></div>
+    </div>
+  </dialog>
+
+  <dialog id="menu-dialog" class="bottom-sheet" aria-labelledby="menu-title">
+    <div class="sheet-heading">
+      <h2 id="menu-title">Chase by&nbsp;Bifflo</h2>
+      <button id="menu-close" class="sheet-close" type="button" aria-label="Close menu"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-options">
+        <button id="explore-sets" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">auto_stories</span><span class="sheet-option-label">Explore Sets</span></button>
+        <button id="explore-pokedex" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">frame_bug</span><span class="sheet-option-label">Explore Pokédex</span></button>
+      </div>
+      <div class="sheet-options">
+        <button id="share-list" class="sheet-option" type="button" disabled><span class="icon notranslate" translate="no" aria-hidden="true">share</span><span class="sheet-option-label">Share List</span></button>
+        <button id="refresh-saved" class="sheet-option" type="button" disabled><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Refresh Saved Cards</span></button>
+      </div>
+      <div class="sheet-options">
+        <button id="save-backup" class="sheet-option" type="button" disabled><span class="icon notranslate" translate="no" aria-hidden="true">file_download</span><span class="sheet-option-label">Save Backup</span></button>
+        <button id="restore-backup" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">settings_backup_restore</span><span class="sheet-option-label">Restore from Backup</span></button>
+      </div>
+      <div class="sheet-options">
+        <button id="about-chase" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">info</span><span class="sheet-option-label">About Chase</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="about-dialog" class="bottom-sheet" aria-labelledby="about-title" aria-describedby="about-description">
+    <div class="sheet-heading">
+      <h2 id="about-title">About Chase</h2>
+      <button id="about-close" class="sheet-close" type="button" aria-label="Close about Chase"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body about-copy">
+      <p id="about-description"><a href="https://bifflo.com/chase" target="_blank" rel="noopener">Chase</a> is a simple, free Pokémon TCG wishlist. Built by indie solo builder <a href="https://bifflo.com" target="_blank" rel="noopener">Bifflo</a>. Say hello, report bugs, or send feedback to <a href="mailto:hey@bifflo.com">hey@bifflo.com</a>.</p>
+      <p><a href="https://github.com/itsbifflo/chase" target="_blank" rel="noopener">Open source</a> under AGPL-3.0.</p>
+      <p><span id="app-version"></span>&nbsp;&nbsp;|&nbsp;&nbsp;© <span id="copyright-year"></span> Bifflo</p>
+      <hr>
+      <p>Chase is provided "as is" without guarantees. I am not liable for data loss; please keep your own backups. Third-party data may be inaccurate or unavailable.</p>
+      <p>Your data is stored locally in the browser. Chase has no user accounts. You can delete this data via browser settings.</p>
+      <p>Chase uses cookieless Cloudflare Web Analytics and anonymously counts basic feature interactions.</p>
+      <p>Card data powered by <a href="https://tcgdex.dev/" target="_blank" rel="noopener">TCGdex</a>. Pokémon names and sprites provided by <a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a>.</p>
+      <p>This is an independent project with no affiliation with The Pokémon Company. Pokémon trademarks and artwork belong to their respective owners.</p>
+    </div>
+  </dialog>
+
+  <dialog id="explore-dialog" class="bottom-sheet" aria-labelledby="explore-title">
+    <div class="sheet-heading">
+      <h2 id="explore-title">Explore Sets</h2>
+      <button id="explore-close" class="sheet-close" type="button" aria-label="Close explorer"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div id="explore-body" class="sheet-body">
+      <p id="explore-status" role="status"></p>
+      <button id="explore-retry" class="sheet-option" type="button" hidden><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Try Again</span></button>
+      <div id="explore-loading" aria-hidden="true" hidden>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+        <div class="sheet-option explore-option explore-loading-row"></div>
+      </div>
+      <div id="explore-list" role="list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="share-dialog" class="bottom-sheet" aria-labelledby="share-title" aria-describedby="share-explanation">
+    <div class="sheet-heading">
+      <h2 id="share-title">Share List</h2>
+      <button id="share-close" class="sheet-close" type="button" aria-label="Close sharing"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <p id="share-explanation">Shared lists don't update with later edits and never include your notes.</p>
+      <div class="sheet-options">
+        <button id="share-all" class="sheet-option" type="button">
+          <span class="icon notranslate" translate="no" aria-hidden="true">collections_bookmark</span>
+          <span class="sheet-option-text">
+            <span class="sheet-option-label">All Cards</span>
+            <span id="share-all-message" class="sheet-option-message" hidden></span>
+          </span>
+          <output id="share-all-count" aria-live="off">0</output>
+        </button>
+        <button id="share-starred" class="sheet-option" type="button">
+          <span class="icon notranslate" translate="no" aria-hidden="true">star</span>
+          <span class="sheet-option-text">
+            <span class="sheet-option-label">Starred Cards</span>
+            <span id="share-starred-message" class="sheet-option-message" hidden></span>
+          </span>
+          <output id="share-starred-count" aria-live="off">0</output>
+        </button>
+      </div>
+      <div id="share-tag-options" class="sheet-options" hidden></div>
+      <p id="share-message" role="alert" hidden></p>
+      <input id="share-link" type="text" aria-label="Shared list link" spellcheck="false" readonly hidden>
+    </div>
+  </dialog>
+
+  <dialog id="refresh-dialog" class="bottom-sheet" aria-labelledby="refresh-title" aria-describedby="refresh-explanation">
+    <div class="sheet-heading">
+      <h2 id="refresh-title">Refresh Saved Cards</h2>
+      <button id="refresh-close" class="sheet-close" type="button" aria-label="Close refresh"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <p id="refresh-explanation">Update prices and card details for offline use. Cards checked in the last hour won't be refreshed again.</p>
+      <div class="sheet-options">
+        <button id="refresh-confirm" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">refresh</span><span class="sheet-option-label">Refresh</span></button>
+        <button id="refresh-cancel" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">close</span><span class="sheet-option-label">Cancel</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="restore-dialog" class="bottom-sheet" aria-labelledby="restore-title" aria-describedby="restore-explanation">
+    <div class="sheet-heading">
+      <h2 id="restore-title">Restore from Backup</h2>
+      <button id="restore-close" class="sheet-close" type="button" aria-label="Close restore"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <p id="restore-explanation"></p>
+      <div class="sheet-options">
+        <button id="restore-confirm" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">settings_backup_restore</span><span class="sheet-option-label">Replace My List</span></button>
+        <button id="restore-cancel" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">close</span><span class="sheet-option-label">Cancel</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="reorder-dialog" class="bottom-sheet" aria-labelledby="reorder-title" aria-describedby="reorder-explanation">
+    <div class="sheet-heading">
+      <h2 id="reorder-title">Reorder Cards</h2>
+      <button id="reorder-close" class="sheet-close" type="button" aria-label="Close reorder notice"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    </div>
+    <div class="sheet-body">
+      <p id="reorder-explanation">Reordering cards here also changes their order in the main list.</p>
+      <div class="sheet-options">
+        <button id="reorder-confirm" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">check</span><span class="sheet-option-label">I Understand</span></button>
+        <button id="reorder-cancel" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">close</span><span class="sheet-option-label">Cancel</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="viewer" hidden>
+    <div id="viewer-backdrop" aria-hidden="true">
+      <canvas width="48" height="64"></canvas>
+      <canvas width="48" height="64"></canvas>
+    </div>
+    <div id="viewer-content">
+      <img id="viewer-image" alt="" draggable="false">
+      <div id="viewer-placeholder" class="viewer-placeholder" hidden>
+        <span id="viewer-name"></span>
+        <p id="viewer-status" class="viewer-status">Loading image…</p>
+      </div>
+    </div>
+    <button id="viewer-close" class="icon-button viewer-control" type="button" aria-label="Close card view"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+    <div id="viewer-prices" class="viewer-control">
+      <a id="cardmarket-price" class="price-button"><span></span></a>
+      <a id="tcgplayer-price" class="price-button"><span></span></a>
+    </div>
+    <button id="viewer-previous" class="icon-button viewer-control" type="button" aria-label="Previous card"><span class="icon notranslate" translate="no" aria-hidden="true">chevron_left</span></button>
+    <button id="viewer-next" class="icon-button viewer-control" type="button" aria-label="Next card"><span class="icon notranslate" translate="no" aria-hidden="true">chevron_right</span></button>
+    <button id="card-action" class="icon-button viewer-control" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">add</span><span id="card-action-label">Add</span></button>
+    <button id="card-note-toggle" class="icon-button viewer-control" type="button" aria-label="Card note" aria-keyshortcuts="N" aria-haspopup="dialog" aria-controls="card-note-sheet" aria-expanded="false" hidden><span class="icon notranslate" translate="no" aria-hidden="true">sticky_note_2</span></button>
+    <button id="star-card" class="icon-button viewer-control" type="button" aria-pressed="false" aria-keyshortcuts="S" hidden><span class="icon notranslate" translate="no" aria-hidden="true">star</span></button>
+    <button id="card-info-toggle" class="icon-button viewer-control" type="button" aria-label="Card information" aria-keyshortcuts="I" aria-haspopup="dialog" aria-controls="card-info-sheet" aria-expanded="false"><span class="icon notranslate" translate="no" aria-hidden="true">info</span></button>
+    <div id="viewer-sheet-layer" hidden>
+      <div id="viewer-sheet-dismiss" aria-hidden="true"></div>
+      <section id="card-info-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="card-info-name" hidden>
+        <div class="sheet-heading">
+          <div id="card-info-identity">
+            <button id="view-pokemon" type="button" hidden>
+              <img id="card-info-sprite" alt="" crossorigin="anonymous" draggable="false" hidden>
+            </button>
+            <div id="card-info-title">
+              <h2 id="card-info-name"></h2>
+              <p id="card-info-number"></p>
+            </div>
+          </div>
+          <button id="card-info-close" class="sheet-close" type="button" aria-label="Close card information"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+        </div>
+        <div class="sheet-body">
+          <div id="card-info-options" class="sheet-options">
+            <button id="view-set" class="sheet-option" type="button">
+              <span class="icon notranslate" translate="no" aria-hidden="true">auto_stories</span>
+              <span class="sheet-option-text">
+                <span class="card-info-label">Set</span>
+                <span id="card-info-set" class="sheet-option-label"></span>
+              </span>
+            </button>
+            <button id="view-artist" class="sheet-option" type="button" hidden>
+              <span class="icon notranslate" translate="no" aria-hidden="true">palette</span>
+              <span class="sheet-option-text">
+                <span class="card-info-label">Artist</span>
+                <span id="card-info-artist" class="sheet-option-label"></span>
+              </span>
+            </button>
+            <a id="view-pricecharting" class="sheet-option">
+              <span class="icon notranslate" translate="no" aria-hidden="true">toll</span>
+              <span class="sheet-option-text">
+                <span class="card-info-label">See prices on</span>
+                <span class="sheet-option-label">PriceCharting</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </section>
+      <section id="card-note-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="card-note-title" hidden>
+        <div class="sheet-heading">
+          <h2 id="card-note-title">Card Note</h2>
+          <button id="card-note-close" class="sheet-close" type="button" aria-label="Close card note"><span class="icon notranslate" translate="no" aria-hidden="true">close</span></button>
+        </div>
+        <div class="sheet-body">
+          <form id="card-note-form" hidden>
+            <div id="card-note-field">
+              <textarea id="card-note" aria-label="Card note" rows="5" maxlength="500" placeholder="Add a note. Use #tags to create custom lists." autocomplete="off" enterkeyhint="enter"></textarea>
+            </div>
+            <div id="card-note-tags" role="group" aria-label="Existing tags" hidden></div>
+            <p id="card-note-error" role="alert" hidden></p>
+            <div class="sheet-options">
+              <button id="card-note-save" class="sheet-option" type="submit" disabled><span class="icon notranslate" translate="no" aria-hidden="true">check</span><span class="sheet-option-label">Save</span></button>
+              <button id="card-note-cancel" class="sheet-option" type="button"><span class="icon notranslate" translate="no" aria-hidden="true">close</span><span class="sheet-option-label">Cancel</span></button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="feedback">
+    <div id="toast" class="feedback-bar" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <span id="toast-message" class="feedback-message"></span>
+      <button id="undo" class="feedback-action" type="button" hidden>Undo</button>
+    </div>
+    <div id="job-status" class="feedback-bar" hidden>
+      <span id="job-message" class="feedback-message"></span>
+    </div>
+    <p id="job-announcement" class="sr-only" role="status"></p>
+  </div>
+</body>
+</html>

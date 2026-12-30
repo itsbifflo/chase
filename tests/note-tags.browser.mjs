@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { browserClient } from './browser-client.mjs';
+
+const appURL = process.argv[2] || 'http://127.0.0.1:5520/';
+const c = await browserClient(process.argv[3] || 'http://127.0.0.1:9331/');
+const field = 'document.querySelector("#card-note")';
+const row = 'document.querySelector("#card-note-tags")';
+const fill = value => c.evaluate(`${field}.value=${JSON.stringify(value)};${field}.dispatchEvent(new Event('input',{bubbles:true}));`);
+const draft = () => c.evaluate(`${field}.value`);
+const savedNote = () => c.evaluate(`ChaseDB.list().then(items=>items.find(item=>item.id==='en:A').note)`);
+const chips = () => c.evaluate(`Array.from(${row}.children,button=>({tag:button.dataset.tag,selected:button.getAttribute('aria-pressed')==='true',disabled:button.disabled}))`);
+const rect = selector => c.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()`);
+const chip = tag => `#card-note-tags button[data-tag=${JSON.stringify(tag)}]`;
+const edit = async () => {
+  await c.click('#card-note-toggle');
+  await c.wait(`history.state?.chaseNote && !document.querySelector('#card-note-form').hidden`);
+  await c.wait(`document.querySelector('#card-note-sheet').getAnimations().every(animation=>animation.playState==='finished')`);
+};
+const cancel = async () => {
+  await c.click('#card-note-cancel');
+  await c.wait(`!history.state?.chaseNote && document.querySelector('#viewer-sheet-layer').hidden`);
+};
+const save = async () => {
+  await c.click('#card-note-save');
+  await c.wait(`!history.state?.chaseNote && !document.querySelector('#card-note-toggle').disabled`);
+};
+const press = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+  await c.send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode,modifiers,
+    ...(key==='Enter'?{text:'\r',unmodifiedText:'\r'}:{})});
+  await c.send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode,modifiers});
+};
+const mouse = (type,x,y) => c.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+const clickMouse = async selector => {
+  const r = await rect(selector);
+  await mouse('mousePressed',r.x+r.width/2,r.y+r.height/2);
+  await mouse('mouseReleased',r.x+r.width/2,r.y+r.height/2);
+};
+const touch = (type,x,y) => c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+const screenshot = async suffix => {
+  if (!process.argv[4]) return;
+  await c.evaluate('document.fonts.ready');
+  const {data} = await c.send('Page.captureScreenshot',{format:'png'});
+  await writeFile(process.argv[4]+suffix+'.png',Buffer.from(data,'base64'));
+};
+
+try {
+  await c.send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    delete Navigator.prototype.serviceWorker;
+    window.fixtureKeyboardHeight=0;
+    Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>fixtureKeyboardHeight||innerHeight});
+    Object.defineProperty(visualViewport,'offsetTop',{configurable:true,value:0});
+    document.addEventListener('DOMContentLoaded',async()=>{
+    await window.chaseTestDataReady;
+      window.fixtureCard=id=>({id,language:'en',name:'Card '+id,localId:'1',image:null,setName:'Fixture',tcgplayerPrice:null});
+      ChaseCards.detail=async card=>fixtureCard(card.id);
+      ChaseCards.imageURL=()=>'/assets/icon-192.png';
+      ChaseCards.fallbackURL=()=>'';
+    });
+  `});
+  await c.send('Network.setBlockedURLs',{urls:['https://api.tcgdex.net/*','https://assets.tcgdex.net/*']});
+  await c.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await c.send('Page.navigate',{url:appURL});
+  await c.wait(`document.querySelector('#grid')?.dataset.loading==='false'`);
+  await c.evaluate(`(async()=>{
+    window.fixtureBlob=await(await fetch('/assets/icon-192.png')).blob();
+    await ChaseDB.restoreBackup([{id:'en:A',card:fixtureCard('A'),blob:fixtureBlob,starred:false,note:'Clean copy',createdAt:1}]);
+    window.dispatchEvent(new Event('focus'));
+  })()`);
+  await c.wait(`document.querySelectorAll('#grid .card-tile').length===1`);
+  await c.click('#grid .card-tile');
+  await edit();
+  assert.equal(await c.evaluate(`${row}.hidden`),true,'No empty tag strip when no saved tags exist');
+  await cancel();
+  await c.evaluate(`(async()=>{
+    const notes=['Clean copy','#owned #wanted #art #151','#OWNED #wanted','#owned #École #👨‍👩‍👧‍👦 #🔥','#'+ 'long-'.repeat(30),'No tags #untagged'];
+    await ChaseDB.restoreBackup(notes.map((note,index)=>({id:'en:'+String.fromCharCode(65+index),card:fixtureCard(String.fromCharCode(65+index)),blob:fixtureBlob,starred:false,note,createdAt:1})));
+    window.dispatchEvent(new Event('focus'));
+  })()`);
+  await c.wait(`document.querySelectorAll('#grid .card-tile').length===6`);
+  await c.click('#viewer-close');
+  await c.wait(`!history.state?.chaseViewer`);
+  await c.click('#list-filter');
+  await c.wait(`document.querySelector('#lists-dialog').open`);
+  const listTags = await c.evaluate(`Array.from(document.querySelectorAll('#lists-options button'),b=>b.dataset.tag).filter(tag=>tag && tag!=='untagged')`);
+  await c.click('#lists-close');
+  await c.wait(`!document.querySelector('#lists-dialog').open`);
+  await c.click('#grid .card-tile');
+  await edit();
+  assert.deepEqual((await chips()).map(({tag})=>tag),listTags,'Saved tags use Lists ordering and omit automatic Untagged');
+  assert.equal((await chips())[0].tag,'owned');
+  await c.evaluate(`window.fixtureBlurs=0;${field}.addEventListener('blur',()=>fixtureBlurs++);`);
+  await clickMouse(chip('owned'));
+  assert.equal(await draft(),'Clean copy #owned ');
+  assert.equal(await savedNote(),'Clean copy','Clicking changes only the draft');
+  assert.equal(await c.evaluate(`document.activeElement===${field} && ${field}.selectionStart===${field}.value.length && ${field}.selectionEnd===${field}.value.length`),true);
+  assert.equal(await c.evaluate('fixtureBlurs'),0,'Mouse clicks keep the editor focused');
+  assert.deepEqual((await chips()).find(({tag})=>tag==='owned'),{tag:'owned',selected:true,disabled:true});
+  assert.ok(await c.evaluate(`Number(getComputedStyle(document.querySelector(${JSON.stringify(chip('owned'))})).opacity)<1`),'Used chips look disabled');
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('owned'))})).backgroundColor===getComputedStyle(document.querySelector(${JSON.stringify(chip('wanted'))})).backgroundColor`),true,'Used chips have no brighter background');
+  await c.click(chip('owned'));
+  assert.equal(await draft(),'Clean copy #owned ','Selected chips do not duplicate tags');
+  await fill('#OWNED #e\u0301cole #👨‍👩‍👧‍👦');
+  for (const tag of ['owned','école','👨‍👩‍👧‍👦']) assert.equal((await chips()).find(item=>item.tag===tag).selected,true);
+  await fill('No tags');
+  assert.ok((await chips()).every(item=>!item.selected),'Deleting tags clears chip selection');
+  await c.evaluate(`${field}.focus()`);
+  await press('Tab','Tab',9);
+  assert.equal(await c.evaluate('document.activeElement.dataset.tag'),'owned','Chips participate in the note focus trap');
+  await press('Enter','Enter',13);
+  assert.equal(await draft(),'No tags #owned ');
+  assert.equal(await c.evaluate(`history.state.chaseNote && document.activeElement===${field}`),true,'Keyboard insertion keeps the draft open');
+  await cancel();
+  assert.equal(await savedNote(),'Clean copy','Cancel discards inserted tags');
+  console.log('PASS saved tag ordering, empty-strip hiding, draft-only insertion, spacing, duplicate/case/Unicode selection, mouse focus and keyboard activation');
+
+  await edit();
+  await fill('x'.repeat(492));
+  assert.equal((await chips()).find(item=>item.tag==='owned').disabled,false);
+  assert.equal((await chips()).find(item=>item.tag==='wanted').disabled,true);
+  await c.click(chip('wanted'));
+  assert.equal((await draft()).length,492,'Overlong insertions leave the draft untouched');
+  await c.click(chip('owned'));
+  assert.equal((await draft()).length,500,'An entire tag and its spacing fit the native character limit');
+  await fill('Typed new #fresh');
+  assert.ok(!(await chips()).some(item=>item.tag==='fresh'),'Unsaved new tags do not become suggestions');
+  await save();
+  await edit();
+  assert.equal((await chips()).find(item=>item.tag==='fresh').selected,true,'Saved new tags join the row');
+  await fill('');
+  const style = `(()=>{const s=getComputedStyle(document.querySelector(${JSON.stringify(chip('owned'))}));return {outline:s.outlineStyle,outlineWidth:s.outlineWidth,outlineOffset:s.outlineOffset,shadow:s.boxShadow,border:s.border,color:s.color,background:s.backgroundColor};})()`;
+  await mouse('mouseMoved',5,5);
+  const unfocused = await c.evaluate(style);
+  assert.equal(unfocused.outline,'none');
+  assert.equal(unfocused.shadow,'none');
+  await c.evaluate(`${field}.focus()`);
+  await press('Tab','Tab',9);
+  assert.equal(await c.evaluate('document.activeElement.dataset.tag'),'owned','Tab moves keyboard focus onto the first tag chip');
+  assert.deepEqual(await c.evaluate(style),{...unfocused,outline:'solid',outlineWidth:'2px',outlineOffset:'-2px'},'Keyboard focus shows the inset :focus-visible ring');
+  await fill('Desktop note #owned');
+  await c.evaluate(`${field}.focus();${row}.scrollLeft=0;fixtureBlurs=0;`);
+  assert.equal(await c.evaluate(`getComputedStyle(${row}).cursor`),'default','Gaps use the regular cursor');
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('owned'))})).cursor`),'default','Disabled chips use the regular cursor');
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('wanted'))})).cursor`),'pointer','Available chips use the pointer cursor');
+  let ownedRect = await rect(chip('owned'));
+  await mouse('mouseMoved',ownedRect.x+ownedRect.width/2,ownedRect.y+ownedRect.height/2);
+  await mouse('mousePressed',ownedRect.x+ownedRect.width/2,ownedRect.y+ownedRect.height/2);
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('owned'))})).backgroundColor`),'rgb(31, 35, 46)','Disabled chips stay unhighlighted when pressed');
+  await mouse('mouseMoved',ownedRect.x+ownedRect.width/2-160,ownedRect.y+ownedRect.height/2);
+  assert.equal(await c.evaluate(`getComputedStyle(${row}).cursor`),'grabbing','Active dragging uses the drag cursor');
+  await mouse('mouseReleased',ownedRect.x+ownedRect.width/2-160,ownedRect.y+ownedRect.height/2);
+  assert.ok(await c.evaluate(`${row}.scrollLeft>100`),'Mouse dragging scrolls even when starting on a disabled chip');
+  assert.equal(await draft(),'Desktop note #owned','Dragging does not insert a tag');
+  assert.equal(await c.evaluate(`document.activeElement===${field} && !${row}.classList.contains('is-dragging') && fixtureBlurs===0`),true,'Dragging retains note focus and ends cleanly');
+  const releasedLeft = await c.evaluate(`${row}.scrollLeft`);
+  await mouse('mouseMoved',100,100);
+  assert.equal(await c.evaluate(`${row}.scrollLeft`),releasedLeft,'Moving the mouse after release no longer drags the strip');
+  await c.evaluate(`${row}.scrollLeft=0`);
+  const wantedRect = await rect(chip('wanted'));
+  await mouse('mouseMoved',wantedRect.x+wantedRect.width/2,wantedRect.y+wantedRect.height/2);
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('wanted'))})).backgroundColor`),'rgb(45, 52, 68)','Available chips use the shared hover background');
+  await mouse('mousePressed',wantedRect.x+wantedRect.width/2,wantedRect.y+wantedRect.height/2);
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('wanted'))})).backgroundColor`),'rgb(45, 52, 68)','Available chips use the shared active background');
+  await mouse('mouseMoved',wantedRect.x+wantedRect.width/2-130,wantedRect.y+wantedRect.height/2);
+  assert.equal(await c.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(chip('wanted'))})).backgroundColor`),'rgb(31, 35, 46)','Dragging suppresses chip active and hover highlights');
+  await mouse('mouseReleased',wantedRect.x+wantedRect.width/2-130,wantedRect.y+wantedRect.height/2);
+  assert.ok(await c.evaluate(`${row}.scrollLeft>100`),'Mouse dragging also works from an unused chip');
+  assert.equal(await draft(),'Desktop note #owned','Releasing a drag over chips cannot insert them');
+  await c.evaluate(`${row}.scrollLeft=0`);
+  await clickMouse(chip('wanted'));
+  assert.equal(await draft(),'Desktop note #owned #wanted ','A stationary click after dragging still inserts its tag');
+  await screenshot('-desktop');
+  await cancel();
+  console.log('PASS full-tag character-limit handling, new tags after Save, disabled styling, keyboard :focus-visible rings, and desktop drag scrolling without insertion');
+
+  await c.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await c.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await c.evaluate(`fixtureKeyboardHeight=520;visualViewport.dispatchEvent(new Event('resize'));`);
+  await edit();
+  await fill('Mobile note');
+  await c.evaluate(`fixtureBlurs=0;${row}.scrollLeft=0;`);
+  const r = await rect('#card-note-tags');
+  const x = r.x+r.width-20, y = r.y+r.height/2;
+  await touch('touchStart',x,y);
+  for (let step=1;step<=8;step++) {
+    await touch('touchMove',x-step*22,y);
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  await touch('touchEnd');
+  await c.wait(`${row}.scrollLeft>40`);
+  assert.equal(await draft(),'Mobile note','Native horizontal swipe does not insert a chip');
+  assert.equal(await c.evaluate(`document.activeElement===${field} && history.state.chaseNote`),true,'Swiping keeps the keyboard and note sheet active');
+  assert.equal(await c.evaluate('fixtureBlurs'),0);
+  await c.evaluate(`${row}.scrollLeft=0`);
+  const owned = await rect(chip('owned'));
+  await touch('touchStart',owned.x+owned.width/2,owned.y+owned.height/2);
+  await touch('touchEnd');
+  await c.wait(`${field}.value==='Mobile note #owned '`);
+  assert.equal(await c.evaluate('fixtureBlurs'),0,'Touch chip taps keep the editor focused');
+  await c.evaluate(`${row}.scrollLeft=70`);
+  const scrollLeft = await c.evaluate(`${row}.scrollLeft`);
+  await fill('Mobile note #owned #wanted');
+  assert.equal(await c.evaluate(`${row}.scrollLeft`),scrollLeft,'Typing updates existing chips without resetting their scroll position');
+  await screenshot('-phone-keyboard');
+  for (const width of [320,390]) {
+    await c.send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
+    assert.equal(await c.evaluate(`(()=>{const r=${row};const buttons=[...r.children];return r.scrollWidth>r.clientWidth && new Set(buttons.map(b=>b.offsetTop)).size===1 && document.documentElement.scrollWidth===innerWidth;})()`),true,'Tags remain one scrollable row without page overflow at '+width+'px');
+    assert.equal(await c.evaluate(`(()=>{const r=${row}.getBoundingClientRect(),s=document.querySelector('#card-note-sheet').getBoundingClientRect();return Math.abs(r.left-s.left)<=1 && Math.abs(r.right-s.right)<=1;})()`),true,'The tag strip reaches both sheet edges at '+width+'px');
+  }
+  await c.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  assert.ok(await c.evaluate(`${row}.scrollLeft>0`),'The tag strip is still scrolled before Save');
+  await save();
+  assert.equal(await savedNote(),'Mobile note #owned #wanted','Tag edits save offline');
+  await edit();
+  assert.equal(await c.evaluate(`${row}.scrollLeft`),0,'Reopening the same note starts at the first tag');
+  assert.equal((await chips()).find(item=>item.tag==='owned').selected,true);
+  assert.equal((await chips()).find(item=>item.tag==='wanted').selected,true);
+  await c.evaluate(`${row}.scrollLeft=70`);
+  assert.ok(await c.evaluate(`${row}.scrollLeft>0`),'The tag strip is scrolled before switching cards');
+  await cancel();
+  await c.click('#viewer-next');
+  await c.wait(`history.state?.chaseViewer==='en:B'`);
+  await edit();
+  assert.equal(await c.evaluate(`${row}.scrollLeft`),0,'Opening another card note starts at the first tag');
+  await cancel();
+  assert.equal(c.errors.length,0,JSON.stringify(c.errors));
+  console.log('PASS native phone swipes and taps, keyboard retention, stable chip scrolling while editing, reset on opening, 320/390px layout and offline save');
+} finally {
+  await c.close();
+}
