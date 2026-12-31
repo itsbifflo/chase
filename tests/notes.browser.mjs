@@ -318,6 +318,124 @@ try {
     visualViewport.dispatchEvent(new Event('resize'));
   })()`);
   await screenshot('-editor');
+  const noteHintState = () => c.evaluate(`(() => {
+    const field = document.querySelector('#card-note-field');
+    const input = document.querySelector('#card-note');
+    const hint = document.querySelector('#card-note-hint');
+    const fieldStyle = getComputedStyle(field);
+    const inputStyle = getComputedStyle(input);
+    const hintStyle = getComputedStyle(hint);
+    const placeholderStyle = getComputedStyle(input, '::placeholder');
+    const inputRect = input.getBoundingClientRect();
+    const hintRect = hint.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(hint);
+    const lineRects = [];
+    if (hintStyle.display !== 'none') {
+      for (const rect of range.getClientRects()) {
+        const line = lineRects.find(entry => Math.abs(entry.top - rect.top) < 2);
+        if (line) {
+          line.left = Math.min(line.left, rect.left);
+          line.right = Math.max(line.right, rect.right);
+          line.top = Math.min(line.top, rect.top);
+          line.bottom = Math.max(line.bottom, rect.bottom);
+          line.x = line.left;
+          line.y = line.top;
+          line.width = line.right - line.left;
+          line.height = line.bottom - line.top;
+        } else lineRects.push(rect.toJSON());
+      }
+    }
+    const padLeft = parseFloat(inputStyle.paddingLeft);
+    const padRight = parseFloat(inputStyle.paddingRight);
+    const padTop = parseFloat(inputStyle.paddingTop);
+    const padBottom = parseFloat(inputStyle.paddingBottom);
+    const visible = hintStyle.display !== 'none' && hintStyle.visibility === 'visible';
+    const hitTarget = visible ? document.elementFromPoint(hintRect.left + padLeft + 8, hintRect.top + padTop + 8)?.id : null;
+    const fitsPaddingBox = lineRects.length > 0 &&
+      lineRects[0].top >= inputRect.top + padTop - 0.5 &&
+      lineRects[lineRects.length - 1].bottom <= inputRect.bottom - padBottom + 0.5 &&
+      lineRects.every(rect => rect.left >= inputRect.left + padLeft - 0.5 && rect.right <= inputRect.right - padRight + 0.5);
+    return {
+      value: input.value,
+      sameCopy: hint.textContent === input.placeholder,
+      ariaHidden: hint.getAttribute('aria-hidden'),
+      display: hintStyle.display,
+      visibility: hintStyle.visibility,
+      fieldHeight: field.getBoundingClientRect().height,
+      fieldBg: fieldStyle.backgroundColor.match(/\\d+/g).slice(0, 3).map(Number),
+      lineRects,
+      fitsPaddingBox,
+      aligned:
+        Math.abs(hintRect.left - inputRect.left) < 0.5 &&
+        Math.abs(hintRect.right - inputRect.right) < 0.5 &&
+        Math.abs(hintRect.top - inputRect.top) < 0.5 &&
+        Math.abs(hintRect.bottom - inputRect.bottom) < 0.5 &&
+        ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].every(property => hintStyle[property] === inputStyle[property]),
+      sameTypography: ['fontFamily', 'fontSize', 'lineHeight', 'whiteSpace'].every(property => hintStyle[property] === inputStyle[property]),
+      nativeHidden: placeholderStyle.opacity === '0' && placeholderStyle.color === 'rgba(0, 0, 0, 0)',
+      nativeOpacity: placeholderStyle.opacity,
+      hitTarget,
+      focusRing: fieldStyle.outlineStyle === 'solid' && fieldStyle.outlineWidth === '2px' && fieldStyle.outlineOffset === '-2px'
+    };
+  })()`);
+  const savedHintState = await noteHintState();
+  assert.equal(savedHintState.sameCopy, true, 'Visual note hint matches native placeholder copy');
+  assert.equal(savedHintState.ariaHidden, 'true', 'Visual note hint is hidden from assistive technology');
+  assert.equal(savedHintState.visibility, 'hidden', 'Visual note hint stays hidden when a saved note is loaded');
+  assert.equal(savedHintState.nativeHidden, true, 'Native placeholder stays visually hidden to avoid double rendering');
+  await fill('a'); await focusNote();
+  await press('Backspace', 'Backspace', { windowsVirtualKeyCode: 8 });
+  const clearedHintState = await noteHintState();
+  assert.equal(clearedHintState.value, '');
+  assert.equal(clearedHintState.visibility, 'visible', 'Deleting the last character immediately reveals the wrapped hint');
+  assert.ok(clearedHintState.lineRects.length >= 2, 'Wrapped note hint spans multiple lines on a phone viewport');
+  assert.equal(clearedHintState.fitsPaddingBox, true, 'Every wrapped line fits inside the textarea padding box');
+  assert.equal(clearedHintState.aligned, true, 'Wrapped note hint aligns with the textarea box and padding');
+  assert.equal(clearedHintState.sameTypography, true, 'Wrapped note hint matches textarea typography and whitespace wrapping');
+  assert.equal(clearedHintState.hitTarget, 'card-note', 'Pointer hits pass through the hint to the textarea');
+  assert.equal(clearedHintState.focusRing, true, 'Clearing the note preserves the inset focus ring');
+  await c.evaluate(`document.fonts.ready`);
+  const { data: clearedShot } = await c.send('Page.captureScreenshot', { format: 'png' });
+  const paintedLines = await c.evaluate(`(async () => {
+    const bytes = Uint8Array.from(atob(${JSON.stringify(clearedShot)}), character => character.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height), context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0); image.close();
+    const bg = ${JSON.stringify(clearedHintState.fieldBg)};
+    return ${JSON.stringify(clearedHintState.lineRects)}.map((rect, index) => {
+      const startX = Math.round(rect.x + (index === 0 ? 4 : 0));
+      const width = Math.max(1, Math.round(rect.width - (index === 0 ? 4 : 0)));
+      const pixels = context.getImageData(startX, Math.round(rect.y), width, Math.max(1, Math.round(rect.height))).data;
+      let painted = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.abs(pixels[i] - bg[0]) > 20 || Math.abs(pixels[i + 1] - bg[1]) > 20 || Math.abs(pixels[i + 2] - bg[2]) > 20) painted++;
+      }
+      return painted;
+    });
+  })()`);
+  assert.ok(paintedLines.every(count => count > 20), 'Every wrapped hint line paints visible text pixels after deleting the last character: ' + JSON.stringify(paintedLines));
+  await c.send('Input.insertText', { text: ' ' });
+  assert.equal((await noteHintState()).visibility, 'hidden', 'Whitespace-only drafts still hide the note hint');
+  await press('Backspace', 'Backspace', { windowsVirtualKeyCode: 8 });
+  assert.equal((await noteHintState()).visibility, 'visible', 'Deleting the space restores the note hint');
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 280, height: 844, deviceScaleFactor: 1, mobile: true });
+  await c.evaluate(`document.documentElement.style.fontSize = '32px'`);
+  const enlargedEmpty = await noteHintState();
+  assert.ok(enlargedEmpty.lineRects.length > 5, 'Enlarged narrow text wraps past five rows');
+  assert.equal(enlargedEmpty.fitsPaddingBox, true, 'Grid sizing expands the field instead of clipping wrapped hint lines');
+  await fill('a');
+  assert.equal((await noteHintState()).fieldHeight, enlargedEmpty.fieldHeight, 'Typing preserves the enlarged field height without layout shift');
+  await c.evaluate(`document.documentElement.style.removeProperty('font-size')`);
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await c.wait(`innerWidth === 390 && document.querySelector('#card-note-sheet').style.getPropertyValue('--viewer-sheet-viewport-height') === '844px'`);
+  await fill('');
+  await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+  const forcedColorsHint = await noteHintState();
+  assert.equal(forcedColorsHint.display, 'none', 'Forced Colors hides the decorative hint');
+  assert.notEqual(forcedColorsHint.nativeOpacity, '0', 'Forced Colors restores the native placeholder');
+  await c.send('Emulation.setEmulatedMedia', { features: [] });
+  await fill('Own note edited from shared list');
   await c.evaluate(`document.querySelector('#content').style.paddingBottom='1200px';document.querySelector('#content').scrollTop=200;`);
   const background = () => c.evaluate(`(()=>{
     const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:r.top-fixtureKeyboardTop,height:r.height};};

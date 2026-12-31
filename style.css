@@ -1864,6 +1864,9 @@ a.sheet-option {
 }
 
 #card-note-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
   overflow: hidden;
 }
 
@@ -1871,7 +1874,13 @@ a.sheet-option {
   opacity: var(--opacity-disabled);
 }
 
+#card-note,
+#card-note-hint {
+  grid-area: 1 / 1;
+}
+
 #card-note {
+  margin: 0;
   border: 0;
   background: none;
   resize: none;
@@ -1882,8 +1891,37 @@ a.sheet-option {
   cursor: default;
 }
 
+/* Keep the native placeholder for accessibility and :placeholder-shown while
+   painting the wrapped hint with a regular grid item so iOS Safari does not
+   omit the second line after clearing text. */
 #card-note::placeholder {
+  color: transparent;
+  opacity: 0;
+}
+
+#card-note-hint {
+  z-index: -1;
+  min-width: 0;
+  padding: var(--space-4);
+  pointer-events: none;
   color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+}
+
+#card-note:not(:placeholder-shown) + #card-note-hint {
+  visibility: hidden;
+}
+
+@media (forced-colors: active) {
+  #card-note::placeholder {
+    color: revert;
+    opacity: revert;
+  }
+
+  #card-note-hint {
+    display: none;
+  }
 }
 
 /* Allow horizontal tag scrolling and pinch zoom while the note sheet is open. */
